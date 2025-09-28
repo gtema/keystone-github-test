@@ -1,0 +1,33 @@
+name: w2
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+  workflow_dispatch:
+
+# Grant permission for the job to request an OIDC token
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  test-validator:
+    runs-on: ubuntu-latest
+    steps:
+
+      - name: echo token
+        run: echo "${{ steps.get_token.outputs.token }}"
+
+      - name: test-validator
+        id: get_token
+        run: |
+          TOKEN_JSON=$(curl -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+          "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=github-jwt")
+
+          TOKEN=$(echo $TOKEN_JSON | jq -r .value)
+          echo "token=$TOKEN" >> $GITHUB_OUTPUT
+
+      - name: Use the Token
+        run: |
+          curl -f "https://devstack.goncharov.v6.rocks/identity/v4/federation/identity_providers/9f8237fa457d4fe8b1ce4530b86a074c/jwt" -X POST -H "authorization: bearer ${{ steps.get_token.outputs.token }}" -H "openstack-mapping: github"
